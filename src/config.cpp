@@ -9,6 +9,7 @@ void cfgSetDefaults() {
   memset(&cfg, 0, sizeof(cfg));
   cfg.mqttPort      = DEFAULT_MQTT_PORT;
   cfg.rs485Baud     = DEFAULT_BAUD;
+  memset(cfg.busOkMap, 0, sizeof(cfg.busOkMap));
   cfg.rs485DataBits = 8;
   cfg.rs485Parity   = 0;
   cfg.rs485StopBits = 1;
@@ -47,6 +48,8 @@ void loadConfig() {
   strlcpy(cfg.mqttPass,   prefs.getString("mqPass", "").c_str(), sizeof(cfg.mqttPass));
   strlcpy(cfg.mqttPrefix, prefs.getString("mqPfx",  DEFAULT_MQTT_PREFIX).c_str(), sizeof(cfg.mqttPrefix));
   cfg.rs485Baud       = prefs.getULong("baud",    DEFAULT_BAUD);
+  memset(cfg.busOkMap, 0, sizeof(cfg.busOkMap));
+  prefs.getBytes("brOk", cfg.busOkMap, sizeof(cfg.busOkMap));
   cfg.rs485DataBits   = prefs.getUChar("dbits",   8);
   cfg.rs485Parity     = prefs.getUChar("parity",  0);
   cfg.rs485StopBits   = prefs.getUChar("sbits",   1);
@@ -108,6 +111,7 @@ void saveConfig() {
   prefs.putString("mqPass", cfg.mqttPass);
   prefs.putString("mqPfx",  cfg.mqttPrefix);
   prefs.putULong ("baud",   cfg.rs485Baud);
+  prefs.putBytes ("brOk",   cfg.busOkMap, sizeof(cfg.busOkMap));
   prefs.putUChar ("dbits",  cfg.rs485DataBits);
   prefs.putUChar ("parity", cfg.rs485Parity);
   prefs.putUChar ("sbits",  cfg.rs485StopBits);

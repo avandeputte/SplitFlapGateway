@@ -49,6 +49,7 @@ and **Last Seen** are table headings.
 | `5 minutes` | Status tab (diagnostics) | DROPDOWN OPTION |
 | `? The reel will spin a full revolution to measure its steps per revolution.` | — | RUNTIME MESSAGE (shown after an action, in calCountSteps()) |
 | `? This cannot be undone.` | — | RUNTIME MESSAGE (shown after an action, in delAction()) |
+| `A module is not provisioned yet:` | — | RUNTIME MESSAGE (shown after an action, in brWhy()) |
 | `A roll call reached modules the gateway does not list: a module that was never registered, or one whose ID was reassigned by hand.` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
 | `A value the test wrote could not be confirmed put back.` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
 | `AP IP` | Status tab (diagnostics) | TEXT |
@@ -90,6 +91,8 @@ and **Last Seen** are table headings.
 | `Before you start (2 of 2)` | Calibration tab (tune a module's flap positions) | HEADING |
 | `Board` | — | RUNTIME MESSAGE (shown after an action, in mfwFmt()) |
 | `Board v` | — | RUNTIME MESSAGE (shown after an action, in boardLabel()) |
+| `Bring every module back to 9600 and switch again? This takes about ten seconds.` | — | RUNTIME MESSAGE (shown after an action, in brAct()) |
+| `Bringing every module to 9600...` | — | RUNTIME MESSAGE (shown after an action, in brState()) |
 | `Broadcast Replies Sent` | — | (built at runtime) |
 | `Broadcasts m*v to all modules so they report their version and serial number` | Modules tab (the module grid) | TOOLTIP |
 | `Broker Host / IP` | Settings tab | FORM LABEL (names the input below it -- a noun phrase) |
@@ -102,6 +105,7 @@ and **Last Seen** are table headings.
 | `Broker unreachable and no web request for 5 minutes` | — | RUNTIME MESSAGE (shown after an action, in mqWhy()) |
 | `Brownout (the supply voltage dipped)` | — | RUNTIME MESSAGE (shown after an action, in mqWhy()) |
 | `Bus Health` | Status tab (diagnostics) | HEADING |
+| `Bus Speed` | Settings tab | HEADING (card title -- a noun phrase) |
 | `Bus reply-size probe` | — | RUNTIME MESSAGE (shown after an action, in probeSection()) |
 | `Bytes DID arrive while they had the bus and the gateway discarded them (too long, or never terminated), so the reply is being started and not surviving the trip.` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
 | `Cached EEPROM -- click Re-read for a fresh value` | — | RUNTIME MESSAGE (shown after an action, in calRefresh()) |
@@ -132,6 +136,7 @@ and **Last Seen** are table headings.
 | `Character Set (order = flap index, blank = leave unchanged)` | Status tab (diagnostics) | FORM LABEL (names the input below it -- a noun phrase) |
 | `Character set is longer than 64 flaps.` | — | RUNTIME MESSAGE (shown after an action, in saveFlapConfig()) |
 | `Checking that every module reached its blank flap...` | — | RUNTIME MESSAGE (shown after an action, in g()) |
+| `Checking the modules...` | — | RUNTIME MESSAGE (shown after an action, in brState()) |
 | `Checksum Failures` | — | (built at runtime) |
 | `Checksummed frames (module firmware v33 and later): how many were verified, and how many were dropped because the wire had corrupted them. Failures should be zero.` | Status tab (diagnostics) | TOOLTIP |
 | `Checksums OK / Failed` | Status tab (diagnostics) | TEXT |
@@ -212,7 +217,7 @@ and **Last Seen** are table headings.
 | `Error loading layout` | Status tab (diagnostics) | INLINE TEXT |
 | `Error loading layout.` | — | RUNTIME MESSAGE (shown after an action, in bmStart()) |
 | `Error reading module` | — | RUNTIME MESSAGE (shown after an action, in bmCell()) |
-| `Error:` | — | RUNTIME MESSAGE (shown after an action); RUNTIME MESSAGE (shown after an action, in assignId()); RUNTIME MESSAGE (shown after an action, in bmCell()); RUNTIME MESSAGE (shown after an action, in calCountSteps()); RUNTIME MESSAGE (shown after an action, in calHomeMotor()); RUNTIME MESSAGE (shown after an action, in calNudge()); RUNTIME MESSAGE (shown after an action, in calRefresh()); RUNTIME MESSAGE (shown after an action, in calRevertHo()); RUNTIME MESSAGE (shown after an action, in calRevertTs()); RUNTIME MESSAGE (shown after an action, in calSaveHo()); RUNTIME MESSAGE (shown after an action, in calSaveTs()); RUNTIME MESSAGE (shown after an action, in calTuneGoto()); RUNTIME MESSAGE (shown after an action, in calTuneLock()); RUNTIME MESSAGE (shown after an action, in calTuneRevert()); RUNTIME MESSAGE (shown after an action, in calWizHomeNudge()); RUNTIME MESSAGE (shown after an action, in delAction()); RUNTIME MESSAGE (shown after an action, in doHomeSN()); RUNTIME MESSAGE (shown after an action, in doSend()); RUNTIME MESSAGE (shown after an action, in g()); RUNTIME MESSAGE (shown after an action, in homeAll()); RUNTIME MESSAGE (shown after an action, in mfwStart()); RUNTIME MESSAGE (shown after an action, in mfwUpload()); RUNTIME MESSAGE (shown after an action, in poll()); RUNTIME MESSAGE (shown after an action, in probeRun()); RUNTIME MESSAGE (shown after an action, in rbCancel()); RUNTIME MESSAGE (shown after an action, in rbDelete()); RUNTIME MESSAGE (shown after an action, in rbRunNow()); RUNTIME MESSAGE (shown after an action, in rbSave()); RUNTIME MESSAGE (shown after an action, in rbUpload()); RUNTIME MESSAGE (shown after an action, in refreshModules()); RUNTIME MESSAGE (shown after an action, in saveDebug()); RUNTIME MESSAGE (shown after an action, in saveFlapConfig()); RUNTIME MESSAGE (shown after an action, in saveGrid()); RUNTIME MESSAGE (shown after an action, in saveHa()); RUNTIME MESSAGE (shown after an action, in saveMdns()); RUNTIME MESSAGE (shown after an action, in saveMqtt()); RUNTIME MESSAGE (shown after an action, in saveOTA()); RUNTIME MESSAGE (shown after an action, in saveTz()); RUNTIME MESSAGE (shown after an action, in saveWifi()); RUNTIME MESSAGE (shown after an action, in sendChar()); RUNTIME MESSAGE (shown after an action, in sendIndex()); RUNTIME MESSAGE (shown after an action, in sendText()); RUNTIME MESSAGE (shown after an action, in soakRollback()); RUNTIME MESSAGE (shown after an action, in soakRun()); RUNTIME MESSAGE (shown after an action, in testMqtt()); RUNTIME MESSAGE (shown after an action, in wwDeprovAll()); RUNTIME MESSAGE (shown after an action, in wwFlapSet()) |
+| `Error:` | — | RUNTIME MESSAGE (shown after an action); RUNTIME MESSAGE (shown after an action, in assignId()); RUNTIME MESSAGE (shown after an action, in bmCell()); RUNTIME MESSAGE (shown after an action, in brPost()); RUNTIME MESSAGE (shown after an action, in calCountSteps()); RUNTIME MESSAGE (shown after an action, in calHomeMotor()); RUNTIME MESSAGE (shown after an action, in calNudge()); RUNTIME MESSAGE (shown after an action, in calRefresh()); RUNTIME MESSAGE (shown after an action, in calRevertHo()); RUNTIME MESSAGE (shown after an action, in calRevertTs()); RUNTIME MESSAGE (shown after an action, in calSaveHo()); RUNTIME MESSAGE (shown after an action, in calSaveTs()); RUNTIME MESSAGE (shown after an action, in calTuneGoto()); RUNTIME MESSAGE (shown after an action, in calTuneLock()); RUNTIME MESSAGE (shown after an action, in calTuneRevert()); RUNTIME MESSAGE (shown after an action, in calWizHomeNudge()); RUNTIME MESSAGE (shown after an action, in delAction()); RUNTIME MESSAGE (shown after an action, in doHomeSN()); RUNTIME MESSAGE (shown after an action, in doSend()); RUNTIME MESSAGE (shown after an action, in g()); RUNTIME MESSAGE (shown after an action, in homeAll()); RUNTIME MESSAGE (shown after an action, in mfwStart()); RUNTIME MESSAGE (shown after an action, in mfwUpload()); RUNTIME MESSAGE (shown after an action, in poll()); RUNTIME MESSAGE (shown after an action, in probeRun()); RUNTIME MESSAGE (shown after an action, in rbCancel()); RUNTIME MESSAGE (shown after an action, in rbDelete()); RUNTIME MESSAGE (shown after an action, in rbRunNow()); RUNTIME MESSAGE (shown after an action, in rbSave()); RUNTIME MESSAGE (shown after an action, in rbUpload()); RUNTIME MESSAGE (shown after an action, in refreshModules()); RUNTIME MESSAGE (shown after an action, in saveDebug()); RUNTIME MESSAGE (shown after an action, in saveFlapConfig()); RUNTIME MESSAGE (shown after an action, in saveGrid()); RUNTIME MESSAGE (shown after an action, in saveHa()); RUNTIME MESSAGE (shown after an action, in saveMdns()); RUNTIME MESSAGE (shown after an action, in saveMqtt()); RUNTIME MESSAGE (shown after an action, in saveOTA()); RUNTIME MESSAGE (shown after an action, in saveTz()); RUNTIME MESSAGE (shown after an action, in saveWifi()); RUNTIME MESSAGE (shown after an action, in sendChar()); RUNTIME MESSAGE (shown after an action, in sendIndex()); RUNTIME MESSAGE (shown after an action, in sendText()); RUNTIME MESSAGE (shown after an action, in soakRollback()); RUNTIME MESSAGE (shown after an action, in soakRun()); RUNTIME MESSAGE (shown after an action, in testMqtt()); RUNTIME MESSAGE (shown after an action, in wwDeprovAll()); RUNTIME MESSAGE (shown after an action, in wwFlapSet()) |
 | `Event` | — | RUNTIME MESSAGE (shown after an action, in mqLogLoad()) |
 | `Every frame of this run was recorded:` | — | RUNTIME MESSAGE (shown after an action, in traceInfo()) |
 | `Every module answered every size and every roll call, and every write read back and was put back.` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
@@ -227,6 +232,8 @@ and **Last Seen** are table headings.
 | `FW: v7 or earlier` | Status tab (diagnostics) | INLINE TEXT |
 | `Factory Reset` | — | (built at runtime) |
 | `Failed:` | — | RUNTIME MESSAGE (shown after an action, in testMqtt()) |
+| `Faster speeds are not available:` | — | RUNTIME MESSAGE (shown after an action, in brShow()) |
+| `Fetching the modules that missed the switch...` | — | RUNTIME MESSAGE (shown after an action, in brState()) |
 | `Finish` | Calibration tab (tune a module's flap positions) | BUTTON (an action -- use the imperative) |
 | `Finished after` | — | RUNTIME MESSAGE (shown after an action, in soakPoll()) |
 | `Finished in` | — | RUNTIME MESSAGE (shown after an action, in poll()) |
@@ -259,6 +266,7 @@ and **Last Seen** are table headings.
 | `Has the` | — | (built at runtime) |
 | `Have you run` | — | (built at runtime) |
 | `Heart` | — | RUNTIME MESSAGE (shown after an action, in flapSymLabel()) |
+| `Held at 9600 until every module can follow.` | — | RUNTIME MESSAGE (shown after an action, in brShow()) |
 | `Helsinki/Athens (UTC+2/+3)` | Settings tab | DROPDOWN OPTION |
 | `Home All` | Calibration tab (tune a module's flap positions); Display tab (send text/characters to the wall) | BUTTON (an action -- use the imperative) |
 | `Home Assistant` | Settings tab | HEADING (card title -- a noun phrase) |
@@ -279,12 +287,14 @@ and **Last Seen** are table headings.
 | `Homing that module - watch which tile moves.` | — | RUNTIME MESSAGE (shown after an action, in doHomeSN()) |
 | `Homing...` | — | RUNTIME MESSAGE (shown after an action, in calWizHomeStage()) |
 | `Hostname of the time server used to sync the clock. Default: pool.ntp.org` | Settings tab | HELP TEXT (a full sentence) |
+| `How fast the gateway and the modules talk to each other. A wall can run faster than 9600 only if every module is a v5 board with firmware v37 or later. The gateway switches all modules together and checks each one.` | Settings tab | HELP TEXT (a full sentence) |
 | `How the modules are physically arranged, for the Live Display on the Display tab. Modules map left-to-right, top-to-bottom by ID (module 0 = top-left).` | Settings tab | HELP TEXT (a full sentence) |
 | `ID` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
 | `ID:` | — | (built at runtime) |
 | `Identify` | — | RUNTIME MESSAGE (shown after an action, in loadModules()) |
 | `Identify All` | Modules tab (the module grid) | BUTTON (an action -- use the imperative) |
 | `Identifying...` | — | RUNTIME MESSAGE (shown after an action, in refreshModules()) |
+| `If that module is no longer on the wall, use Identify All on the Modules tab.` | — | RUNTIME MESSAGE (shown after an action, in brHint()) |
 | `Insert` | — | RUNTIME MESSAGE (shown after an action, in flapPalette()) |
 | `Invalid JSON file.` | Status tab (diagnostics) | INLINE TEXT |
 | `It is kept until the next run, clean or not, and it is what to send with a bug report.` | — | RUNTIME MESSAGE (shown after an action, in traceInfo()) |
@@ -302,11 +312,14 @@ and **Last Seen** are table headings.
 | `Last drop` | — | RUNTIME MESSAGE (shown after an action, in mqLogLoad()) |
 | `Last flap reached -- click Finish.` | — | RUNTIME MESSAGE (shown after an action, in bmNext()) |
 | `Last restore (` | — | RUNTIME MESSAGE (shown after an action, in rbStateText()) |
+| `Last switch: every module confirmed` | — | RUNTIME MESSAGE (shown after an action, in brShow()) |
+| `Last switch: these modules did not follow:` | — | RUNTIME MESSAGE (shown after an action, in brShow()) |
 | `Layout saved` | — | RUNTIME MESSAGE (shown after an action, in saveGrid()) |
 | `Leave blank for no password` | Settings tab | INPUT PLACEHOLDER (example text) |
 | `Leave blank for open network` | Settings tab | INPUT PLACEHOLDER (example text) |
 | `Left arrow` | — | RUNTIME MESSAGE (shown after an action, in flapSymLabel()) |
 | `List cleared, identifying all modules -- refreshing in 2s` | — | RUNTIME MESSAGE (shown after an action, in refreshModules()) |
+| `Listening for new modules...` | — | RUNTIME MESSAGE (shown after an action, in brState()) |
 | `Live Display` | Display tab (send text/characters to the wall) | HEADING (card title -- a noun phrase) |
 | `Loading board layout...` | — | RUNTIME MESSAGE (shown after an action, in bmStart()) |
 | `Loading layout...` | — | RUNTIME MESSAGE (shown after an action, in calLoadModules()) |
@@ -319,6 +332,7 @@ and **Last Seen** are table headings.
 | `Longest Reply` | Status tab (diagnostics) | TEXT |
 | `Look at the module. If it is centered, confirm. If not, nudge until it is.` | Calibration tab (tune a module's flap positions) | TEXT |
 | `Look at the wall. Click any module showing the wrong flap to nudge it (same controls as the single-module tuner), then advance to the next flap.` | Calibration tab (tune a module's flap positions) | TEXT |
+| `Look for new modules` | Settings tab | BUTTON (an action -- use the imperative) |
 | `Lowercase letters, digits and hyphens only, starting and ending with a letter or digit.` | — | RUNTIME MESSAGE (shown after an action, in saveMdns()) |
 | `Lowercase letters, digits and hyphens.` | — | (built at runtime) |
 | `Lowest minimum-ever free stack across tasks. Trending toward 0 warns of a stack overflow before it crashes.` | Status tab (diagnostics) | TOOLTIP |
@@ -361,6 +375,7 @@ and **Last Seen** are table headings.
 | `No dump from:` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
 | `No firmware uploaded yet.` | — | RUNTIME MESSAGE (shown after an action, in mfwFmt()) |
 | `No layout.` | — | RUNTIME MESSAGE (shown after an action, in bmRenderGrid()) |
+| `No modules are known yet.` | — | RUNTIME MESSAGE (shown after an action, in brWhy()) |
 | `No modules detected yet.` | Status tab (diagnostics) | HELP TEXT (a full sentence) |
 | `No modules found in backup file.` | Status tab (diagnostics) | INLINE TEXT |
 | `No modules to test.` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
@@ -422,7 +437,9 @@ and **Last Seen** are table headings.
 | `Reason` | — | RUNTIME MESSAGE (shown after an action, in mqLogLoad()) |
 | `Receive Overflows` | — | (built at runtime) |
 | `Recent anomalies` | Status tab (diagnostics) | HEADING |
+| `Recover` | Settings tab | BUTTON (an action -- use the imperative) |
 | `Refresh` | Calibration tab (tune a module's flap positions); Modules tab (the module grid); Settings tab; Status tab (diagnostics) | BUTTON (an action -- use the imperative) |
+| `Refused.` | — | RUNTIME MESSAGE (shown after an action, in brPost()) |
 | `Rejected:` | — | RUNTIME MESSAGE (shown after an action, in mfwUpload()) |
 | `Release the bus` | — | RUNTIME MESSAGE (shown after an action, in setMaintUI()) |
 | `Release the bus hold for "` | — | (built at runtime) |
@@ -465,6 +482,7 @@ and **Last Seen** are table headings.
 | `Run the Diagnostics snapshot: an EEPROM verify of FAILED means the chip's EEPROM is worn -- replace the module. If it passes, the write frame is being clipped on its way in: look for a module with a duplicated ID answering over it.` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
 | `Run the calibrate command: the reel spins one full revolution to measure its steps per revolution` | Calibration tab (tune a module's flap positions) | TOOLTIP |
 | `Run the soak test for` | — | RUNTIME MESSAGE (shown after an action, in soakRun()) |
+| `Running at` | — | RUNTIME MESSAGE (shown after an action, in brShow()) |
 | `Running: pass` | — | RUNTIME MESSAGE (shown after an action, in soakPoll()) |
 | `SN:` | — | (built at runtime) |
 | `SSID` | Settings tab | FORM LABEL (names the input below it -- a noun phrase) |
@@ -513,11 +531,13 @@ and **Last Seen** are table headings.
 | `Skip` | Calibration tab (tune a module's flap positions) | BUTTON (an action -- use the imperative) |
 | `Smiley` | — | RUNTIME MESSAGE (shown after an action, in flapSymLabel()) |
 | `Soak Test` | Status tab (diagnostics) | HEADING |
+| `Speed (baud)` | Settings tab | FORM LABEL (names the input below it -- a noun phrase) |
 | `Spinning the reel to check the home sensor (~10-20s)...` | Status tab (diagnostics) | HELP TEXT (a full sentence) |
 | `Split-Flap Gateway` | — | TITLE |
 | `Split-Flap-GW` | Settings tab | STRONG |
 | `Stack Min (task)` | Status tab (diagnostics) | TEXT |
 | `Start Module ID` | Display tab (send text/characters to the wall) | FORM LABEL (names the input below it -- a noun phrase) |
+| `Start-up check: every module answered.` | — | RUNTIME MESSAGE (shown after an action, in brShow()) |
 | `Starting...` | — | RUNTIME MESSAGE (shown after an action, in probeRun()); RUNTIME MESSAGE (shown after an action, in soakRun()) |
 | `Stats snapshot` | — | RUNTIME MESSAGE (shown after an action, in probeLabel()) |
 | `Stats snapshot (Q)` | Status tab (diagnostics) | H4 |
@@ -527,6 +547,9 @@ and **Last Seen** are table headings.
 | `Stored backup deleted.` | — | RUNTIME MESSAGE (shown after an action, in rbDelete()) |
 | `Stored backup:` | — | RUNTIME MESSAGE (shown after an action, in rbFileText()) |
 | `Sub: .../flap/set   .../flap/home   .../flap/provision   .../send` | — | (built at runtime) |
+| `Switch` | Settings tab | BUTTON (an action -- use the imperative) |
+| `Switch every module to the new speed? The display pauses for a few seconds.` | — | RUNTIME MESSAGE (shown after an action, in brSave()) |
+| `Switching the modules...` | — | RUNTIME MESSAGE (shown after an action, in brState()) |
 | `Sydney (UTC+10/+11)` | Settings tab | DROPDOWN OPTION |
 | `Synced` | — | RUNTIME MESSAGE (shown after an action, in pollStatus()) |
 | `System Health` | Status tab (diagnostics) | HEADING |
@@ -542,12 +565,14 @@ and **Last Seen** are table headings.
 | `The companion registers this itself. There is nothing to set here.` | Status tab (diagnostics) | HELP TEXT (a full sentence) |
 | `The gap between modules when a page is sent as a cascade. The companion uses this as its default. Larger walls need more: about 25 ms is stable for 60 modules.` | Settings tab | HELP TEXT (a full sentence) |
 | `The gateway read every module's calibration before the test started, so it can put the whole wall back. Run the soak again afterwards.` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
+| `The last request was refused.` | — | RUNTIME MESSAGE (shown after an action, in brShow()) |
 | `The name this gateway answers to on your network, so you do not have to remember its IP address. It is also the name the Arduino IDE and` | — | (built at runtime) |
 | `The router stopped answering` | — | RUNTIME MESSAGE (shown after an action, in mqWhy()) |
 | `The saved password was kept.` | — | RUNTIME MESSAGE (shown after an action, in saveMqtt()) |
 | `The session outlived the WiFi outage` | — | RUNTIME MESSAGE (shown after an action, in mqWhy()) |
 | `The shortest reply fails as often as the longest, so frame length is not the problem.` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
 | `The stored backup is unusable -- upload a new one.` | — | RUNTIME MESSAGE (shown after an action, in rbFileText()) |
+| `The wall was brought to 9600.` | — | RUNTIME MESSAGE (shown after an action, in brShow()) |
 | `The wizard relies on the measured step count to place each flap. If it is wrong, every flap will be off. Calibrate first if you haven't.` | Calibration tab (tune a module's flap positions) | HELP TEXT (a full sentence) |
 | `These actions cannot be undone. You will be asked to confirm.` | Modules tab (the module grid) | HELP TEXT (a full sentence) |
 | `This flap should be showing on the reel (homed):` | Calibration tab (tune a module's flap positions) | TEXT |
@@ -555,6 +580,10 @@ and **Last Seen** are table headings.
 | `This gateway is at` | — | RUNTIME MESSAGE (shown after an action, in mdnsShowUrl()) |
 | `This is the home offset. If the blank flap is off-center, every character will be too. Confirm it now if you haven't.` | Calibration tab (tune a module's flap positions) | HELP TEXT (a full sentence) |
 | `This is the line, not the modules: check the 120 ohm termination at BOTH ends, the total cable length and any stub, and the baud rate. If the worst modules sit at one end of the run, start there.` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
+| `This module has not reported its board:` | — | RUNTIME MESSAGE (shown after an action, in brWhy()) |
+| `This module has not reported its firmware version:` | — | RUNTIME MESSAGE (shown after an action, in brWhy()) |
+| `This module is not a v5 board:` | — | RUNTIME MESSAGE (shown after an action, in brWhy()) |
+| `This module's firmware is too old, v37 is needed:` | — | RUNTIME MESSAGE (shown after an action, in brWhy()) |
 | `Time` | — | RUNTIME MESSAGE (shown after an action, in mqLogLoad()) |
 | `Time settings saved` | — | RUNTIME MESSAGE (shown after an action, in saveTz()) |
 | `Timezone` | Settings tab | FORM LABEL (names the input below it -- a noun phrase); HEADING (card title -- a noun phrase) |
@@ -597,6 +626,7 @@ and **Last Seen** are table headings.
 | `Username` | Settings tab | FORM LABEL (names the input below it -- a noun phrase) |
 | `Verifying module` | — | RUNTIME MESSAGE (shown after an action, in rbStateText()) |
 | `Version (shortest)` | — | RUNTIME MESSAGE (shown after an action, in probeLabel()) |
+| `Waiting for the reels to stop...` | — | RUNTIME MESSAGE (shown after an action, in brState()) |
 | `Was` | — | RUNTIME MESSAGE (shown after an action, in mfwFmt()) |
 | `Watch the Monitor tab for frames that are not replies to anything the gateway sent.` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
 | `Watchdog restart` | — | RUNTIME MESSAGE (shown after an action, in mqWhy()) |
@@ -612,6 +642,7 @@ and **Last Seen** are table headings.
 | `WiFi went down` | — | RUNTIME MESSAGE (shown after an action, in mqWhy()) |
 | `Windows-1252: ASCII plus € and accented letters (é à ü ñ ç …), and the symbol flaps ♥ ↑ ↓ ☺ ← →. Each glyph is one flap, and 'q' is the double-quote flap.` | — | RUNTIME MESSAGE (shown after an action, in flapSetSection()) |
 | `Windows-1252: ASCII plus € and accented letters (é à ü ñ ç …), and the symbol flaps ♥ ↑ ↓ ☺ ← →. Each glyph is one flap, index 0 is the blank/home flap, and ‘q’ is the double-quote flap.` | — | (built at runtime) |
+| `Working...` | — | RUNTIME MESSAGE (shown after an action, in brPost()) |
 | `Write the calibration from the pre-test snapshot back to every module? The wall is locked while it runs, and homes afterwards.` | — | RUNTIME MESSAGE (shown after an action, in soakRollback()) |
 | `Writes do not stick:` | — | RUNTIME MESSAGE (shown after an action, in finding()) |
 | `Writing` | — | RUNTIME MESSAGE (shown after an action, in next()) |
@@ -706,6 +737,7 @@ and **Last Seen** are table headings.
 | `s -- all module commands are blocked.` | — | RUNTIME MESSAGE (shown after an action, in rbStateText()) |
 | `s ago)` | — | RUNTIME MESSAGE (shown after an action, in pollStatus()) |
 | `sent.` | — | RUNTIME MESSAGE (shown after an action, in delAction()) |
+| `set to` | — | RUNTIME MESSAGE (shown after an action, in brShow()) |
 | `short replies fine, long ones lost` | — | RUNTIME MESSAGE (shown after an action, in ids()) |
 | `single module` | Calibration tab (tune a module's flap positions) | EMPHASIS |
 | `starting in` | — | RUNTIME MESSAGE (shown after an action, in setRestoreUI()) |

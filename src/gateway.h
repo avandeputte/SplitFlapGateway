@@ -14,6 +14,7 @@
 //   modules.*   split-flap module registry, protocol commands, reply parser,
 //               FATFS persistence
 //   bus.*       who holds the RS-485 bus and how hard: busy (no external content) or exclusive
+//   busrate.*   the rate the wall runs at: the switch, recovery, and who may follow (v4.7)
 //   restore.*   restore-on-boot: replay a stored calibration backup, locking the bus
 //   mqtt.*      MQTT client, outbound publish queue, Home Assistant discovery
 //   web.*       HTTP server: dashboard page (web_ui.h) + REST API handlers
@@ -32,6 +33,7 @@
 #include "modules.h"
 #include "capset.h"
 #include "bus.h"
+#include "busrate.h"
 #include "incidents.h"
 #include "trace.h"
 #include "modfw.h"

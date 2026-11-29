@@ -71,6 +71,7 @@ StaticSemaphore_t     timeMutexBuf;
 // Watchdog timestamps -- each task writes millis() here every iteration
 volatile unsigned long wdgRS485Ms   = 0;
 volatile unsigned long gLastRxMs    = 0;  // millis() of last byte received on the bus
+volatile bool          gRxFlushReq  = false;  // see common.h
 int                    mqttFailCount = 0;  // consecutive MQTT connect failures
 volatile bool          gMqttUp = false;           // see common.h
 volatile bool          gMqttDropReq = false, gMqttReconfigReq = false;

@@ -271,6 +271,7 @@ void rs485Begin() {
   // buffer holds a full frame with margin. Must be set before begin() to apply.
   rs485.setRxBufferSize(1024);
   rs485.begin(cfg.rs485Baud, buildSerialConfig(), RS485_RX_PIN, RS485_TX_PIN);
+  gBusRate.uart = cfg.rs485Baud;
   rs485.setPins(-1, -1, -1, RS485_EN_PIN);
   rs485.setMode(UART_MODE_RS485_HALF_DUPLEX);
   DBG("[RS485] baud=%lu\n", cfg.rs485Baud);
@@ -611,9 +612,11 @@ void rs485Send(const uint8_t* data, size_t len, bool raw) {
       pending = a;
     }
   }
+  busRateBeforeTx();                                        // never talk at the listening rate
   rs485.write(data, bare);                                  // the bare command...
   if (appendNL) { const uint8_t nl = '\n'; rs485.write(&nl, 1); }  // ...+ terminator unless version query
   rs485.flush();
+  busRateNoteTx(data, bare);
   txCount++;
   // Update per-module display tracking from this frame. Doing it here -- the
   // single point every outbound frame passes through -- means raw sends are
@@ -646,6 +649,19 @@ void rs485Send(const uint8_t* data, size_t len, bool raw) {
   m.epoch = rtcEpochNow();   // UTC epoch; web UI renders in browser-local time
   ringPush(m);
   mqttPublishMsg(m);
+  if (txMutex) xSemaphoreGive(txMutex);
+}
+
+// Straight to the wire: no monitor row, no MQTT copy, no tracking. For the bus-rate recovery,
+// which says the same thing eighty times in four seconds to modules that cannot read it.
+void rs485SendUnlogged(const char* s) {
+  if (!s || !s[0]) return;
+  if (txMutex) xSemaphoreTake(txMutex, portMAX_DELAY);
+  busRateBeforeTx();
+  rs485.write((const uint8_t*)s, strlen(s));
+  rs485.flush();
+  txCount++;
+  gBusRate.lastTxMs = millis() | 1;
   if (txMutex) xSemaphoreGive(txMutex);
 }
 

@@ -74,6 +74,7 @@ void rs485SendChecked(const char* frame);
 extern volatile unsigned long rxCrcOk, rxCrcFail;
 extern volatile bool rxLastChecked;      // was the most recently parsed reply checksummed?
 void rs485SendStr(const char* s);
+void rs485SendUnlogged(const char* s);   // see rs485.cpp
 // Send a display-motion frame even though Quiet Time is on. For the home check only: it is
 // the gateway finishing the blanking that Quiet Time asked for, not content.
 void rs485SendThroughQuiet(const char* s);

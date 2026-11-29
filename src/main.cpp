@@ -101,6 +101,7 @@ void setup() {
   sfModulesLoad();
 
   // 4. RS485
+  busRateInit();    // the stored bus rate, validated: the UART opens at the rate the wall was left at
   rs485Begin();
 
   // 5. WiFi - MUST be initialised here on the main Arduino task.

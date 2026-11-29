@@ -21,6 +21,13 @@
 // calibration survive), and a module that loses power mid-update simply waits for the image.
 // The gateway holds the bus EXCLUSIVELY throughout: this is the one operation where another
 // frame on the wire can cost someone a wall of modules.
+//
+// On a wall running faster than 9600 (module firmware v37, busrate.h): the bootloader always
+// talks at 9600. So the enter command goes out at the wall's rate and everything after it at
+// 9600. The modules that stayed in their firmware hear a minute of 9600 and drop to it; the
+// updated ones restart at the rate they had saved. Once they are back the wall is therefore at
+// two rates, and the run ends with a recovery and a switch back -- or, if the new firmware
+// is too old to run fast, with the setting returned to 9600.
 
 #ifndef SFGW_MODFW_H
 #define SFGW_MODFW_H
@@ -59,7 +66,9 @@
 
 enum ModFwPhase : uint8_t {
   MODFW_IDLE = 0, MODFW_ENTERING, MODFW_CONFIRMING, MODFW_SENDING, MODFW_VERIFYING,
-  MODFW_GOING, MODFW_CHECKING, MODFW_DONE, MODFW_FAILED, MODFW_CANCELLED
+  MODFW_GOING, MODFW_CHECKING,
+  MODFW_RESTORING,      // v4.7: taking a fast wall back to its bus rate (busrate.h)
+  MODFW_DONE, MODFW_FAILED, MODFW_CANCELLED
 };
 
 struct ModFwTarget {

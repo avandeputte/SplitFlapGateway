@@ -22,6 +22,9 @@ struct SFModule {
   // by construction, since the v5 board has no image before v36. Persisted: only a 'v' reply
   // carries it, and the 'A' dump the registry otherwise lives on does not.
   uint8_t  board;            // 4, 5, ... or 0 = not known
+  // The rate this module said it listens at, from a 'B' reply or the tail of a 'Q' (module
+  // firmware v37+). Runtime only; 0 = not known.
+  uint32_t busRate;
   unsigned long lastSeen;    // millis() of last activity (resets on reboot)
   unsigned long lastSeenEpoch; // RTC wall-clock epoch of last activity (survives reboot)
   // Quiet Time: the display the host last requested while quiet (not yet shown).

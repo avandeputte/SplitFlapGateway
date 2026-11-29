@@ -272,8 +272,12 @@ static void handleApiSend() {
   { char cd[MSG_MAX_BYTES]; snprintf(cd, sizeof(cd), "send %s", d);
     ringPushCommand('R', cd); }   // one 'REST' row, then the TX frame below
   rs485Send(outBuf, outLen, raw);
-  char resp[64];
-  snprintf(resp, sizeof(resp), "{\"ok\":true,\"bytes\":%zu,\"raw\":%s}", outLen, raw ? "true" : "false");
+  // `rate` is the rate the UART was at, which is the rate the frame went out at. This
+  // endpoint never changes it: a raw m*B... leaves the gateway where it is, and the modules
+  // come back by themselves when their ten-second trial runs out (busrate.h).
+  char resp[96];
+  snprintf(resp, sizeof(resp), "{\"ok\":true,\"bytes\":%zu,\"raw\":%s,\"rate\":%lu}",
+           outLen, raw ? "true" : "false", (unsigned long)busUartRate());
   server.send(200, "application/json", resp);
 }
 
@@ -390,14 +394,15 @@ static void handleApiModules() {
     char flapBuf[8] = {0};
     if (m.flapChar && isFlapByte((uint8_t)m.flapChar))
       flapShownToJson((uint8_t)m.flapChar, flapBuf, sizeof(flapBuf));
-    char obj[288];
+    char obj[312];
     int on = snprintf(obj, sizeof(obj),
       "%s{\"id\":%d,\"sn\":\"%s\",\"provisioned\":%s,\"acked\":%s,\"flapIndex\":%d,"
-      "\"flapChar\":\"%s\",\"fwVersion\":\"%s\",\"board\":%u,\"lastSeen\":%lu,"
+      "\"flapChar\":\"%s\",\"fwVersion\":\"%s\",\"board\":%u,\"busRate\":%lu,\"lastSeen\":%lu,"
       "\"lastSeenEpoch\":%lu,\"dupSuspect\":%s}",
       emitted ? "," : "", (int)m.id, m.serialNum, m.provisioned ? "true" : "false",
       m.acked ? "true" : "false",
-      m.flapIndex, flapBuf, m.fwVersion, (unsigned)m.board, m.lastSeen, m.lastSeenEpoch,
+      m.flapIndex, flapBuf, m.fwVersion, (unsigned)m.board, (unsigned long)m.busRate,
+      m.lastSeen, m.lastSeenEpoch,
       m.dupSuspect ? "true" : "false");
     if (on < 0) on = 0;
     if (on > (int)sizeof(obj) - 1) on = (int)sizeof(obj) - 1;   // snprintf truncated
@@ -903,6 +908,13 @@ static void handleApiProvision() {
   const char* sn = doc["sn"] | "";
   int newId = doc["id"] | -1;
   if (!sn[0] || newId < 0) { sendJsonError(400, "sn and id required"); return; }
+  // A module that is not provisioned listens at 9600 and nowhere else (busrate.h). The
+  // supervisor brings a fast wall there as soon as it knows of one; until it has, say so
+  // rather than send an assignment the module cannot hear.
+  if (busUartRate() != 9600 || busRateBusy()) {
+    sendJsonError(409, "the bus is being brought to 9600 for the new module -- try again in a few seconds");
+    return;
+  }
   busHold("provisioning", BUS_BUSY, 15000);   // the module restarts; keep content off it meanwhile
   sfProvision(sn, newId);
   server.send(200, "application/json", "{\"ok\":true}");
@@ -1382,7 +1394,7 @@ static void handleApiStatus() {
                if (b) snprintf(bssid, sizeof(bssid), "%02x:%02x:%02x:%02x:%02x:%02x", b[0],b[1],b[2],b[3],b[4],b[5]); }
   char out[1400];
   snprintf(out, sizeof(out),
-    "{\"uptime\":%lu,\"rx\":%lu,\"tx\":%lu,\"baud\":%lu,"
+    "{\"uptime\":%lu,\"rx\":%lu,\"tx\":%lu,\"baud\":%lu,\"busRate\":%lu,\"uartRate\":%lu,\"rateParked\":%s,"
     "\"rssi\":%d,\"channel\":%d,\"bssid\":\"%s\",\"ps\":%d,"
     "\"wifi\":%s,\"ip\":\"%d.%d.%d.%d\",\"apip\":\"%d.%d.%d.%d\","
     "\"heap\":%u,\"minheap\":%u,\"psram\":{\"size\":%u,\"free\":%u},"
@@ -1393,6 +1405,7 @@ static void handleApiStatus() {
     "\"bus\":{\"rejects\":%lu,\"dropped\":%lu,\"dropBytes\":%lu,\"maxLen\":%lu,"
     "\"crcOk\":%lu,\"crcFail\":%lu,\"lock\":%s}}",
     millis()/1000, rxCount, txCount, cfg.rs485Baud,
+    cfg.rs485Baud, (unsigned long)busUartRate(), gBusRate.parked ? "true" : "false",
     staUp ? (int)WiFi.RSSI() : 0, staUp ? (int)WiFi.channel() : 0, bssid, (int)psMode,
     staUp?"true":"false",
     lip[0],lip[1],lip[2],lip[3],
@@ -1427,6 +1440,7 @@ static void handleApiConfigGet() {
   doc["mqPassSet"]   = (cfg.mqttPass[0] != 0);
   doc["wifiPassSet"] = (cfg.wifiPass[0] != 0);
   doc["baud"]     = cfg.rs485Baud;
+  doc["busRate"]  = cfg.rs485Baud;      // v4.7: the same number under the name it now deserves
   doc["dataBits"] = cfg.rs485DataBits;
   doc["parity"]   = cfg.rs485Parity;
   doc["stopBits"] = cfg.rs485StopBits;
@@ -1553,15 +1567,58 @@ static void handleApiConfigRS485() {
   if (deserializeJson(doc, server.arg("plain")) != DeserializationError::Ok) {
     sendJsonError(400, "Bad JSON"); return;
   }
-  unsigned long newBaud = doc["baud"]     | cfg.rs485Baud;
+  // The baud rate is the WALL's rate (busrate.h): it cannot simply be set, the modules have
+  // to be taken along. A change is handed to the switch procedure, which may refuse it.
+  unsigned long newBaud = doc["busRate"]  | (doc["baud"] | cfg.rs485Baud);
   cfg.rs485DataBits     = doc["dataBits"] | cfg.rs485DataBits;
   cfg.rs485Parity       = doc["parity"]   | cfg.rs485Parity;
   cfg.rs485StopBits     = doc["stopBits"] | cfg.rs485StopBits;
-  bool baudChanged      = (newBaud != cfg.rs485Baud);
-  cfg.rs485Baud         = newBaud;
   saveConfig();
-  if (baudChanged) { rs485.end(); rs485Begin(); }
+  if (newBaud != cfg.rs485Baud) {
+    char err[160];
+    if (!busRateRequest((uint32_t)newBaud, err, sizeof(err))) { sendJsonError(409, err); return; }
+  }
   server.send(200, "application/json", "{\"ok\":true}");
+}
+
+// GET  /api/bus/rate                 the configured rate, the UART's, eligibility, the last switch
+// POST /api/bus/rate {"rate":115200} switch the wall (refused with 409 and the module that blocks it)
+//      {"action":"recover"}          bring every module to 9600, then switch back to the setting
+//      {"action":"check"}            run the start-up check now
+//      {"action":"listen"}           listen at 9600 for unprovisioned modules now
+//      {"uart":9600}                 TEST ONLY: move the UART and nothing else, to rehearse a
+//                                    gateway that has lost its setting
+static void handleApiBusRate() {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  static char out[900];
+  if (server.method() == HTTP_POST) {
+    if (!server.hasArg("plain")) { sendJsonError(400, "No body"); return; }
+    JsonDocument doc;
+    if (deserializeJson(doc, server.arg("plain")) != DeserializationError::Ok) {
+      sendJsonError(400, "Bad JSON"); return;
+    }
+    char err[160] = "";
+    bool ok = false;
+    const char* action = doc["action"] | "";
+    if (doc["rate"].is<unsigned long>()) {
+      const uint32_t r = doc["rate"].as<unsigned long>();
+      printf("[RATE] %lu asked for by %s\n", (unsigned long)r, server.client().remoteIP().toString().c_str());
+      ok = busRateRequest(r, err, sizeof(err));
+    }
+    else if (!strcmp(action, "recover")) ok = busRateRecoverRequest(err, sizeof(err));
+    else if (!strcmp(action, "check"))   ok = busRateCheckRequest(err, sizeof(err));
+    else if (!strcmp(action, "listen"))  ok = busRateListenRequest(err, sizeof(err));
+    else if (doc["uart"].is<unsigned long>()) {
+      const uint32_t r = doc["uart"].as<unsigned long>();
+      if (!busRateValid(r))      strlcpy(err, "not a bus rate", sizeof(err));
+      else if (busRateBusy())    strlcpy(err, "a bus rate change is running", sizeof(err));
+      else { busUartSet(r); printf("[RATE] TEST: UART moved to %lu, the wall was not told\n", (unsigned long)r); ok = true; }
+    }
+    else strlcpy(err, "rate, action or uart required", sizeof(err));
+    if (!ok) { sendJsonError(409, err); return; }
+  }
+  busRateJson(out, sizeof(out));
+  server.send(200, "application/json", out);
 }
 
 // POST /api/config/settings  -- save all settings in one call
@@ -1609,7 +1666,7 @@ static void handleApiConfigSettings() {
     if (fl) mqttSettingsNote(fl);
   }
   // RS485
-  unsigned long newBaud = doc["baud"] | cfg.rs485Baud;
+  unsigned long newBaud = doc["busRate"] | (doc["baud"] | cfg.rs485Baud);
   cfg.rs485DataBits  = doc["dataBits"] | cfg.rs485DataBits;
   cfg.rs485Parity    = doc["parity"]   | cfg.rs485Parity;
   cfg.rs485StopBits  = doc["stopBits"] | cfg.rs485StopBits;
@@ -1722,11 +1779,17 @@ static void handleApiConfigSettings() {
     cfg.stepMs = (uint8_t)sm;
     printf("[CFG] Default step pacing set to %d ms\n", sm);
   }
-  bool baudChanged = (newBaud != cfg.rs485Baud);
-  cfg.rs485Baud = newBaud;
   saveConfig();
-  if (baudChanged) { rs485.end(); rs485Begin(); }
-  server.send(200, "application/json", "{\"ok\":true}");
+  // The bus rate is not a field to store (busrate.h): a change starts the switch, and a
+  // refusal is reported without failing the rest of the save.
+  if (newBaud != cfg.rs485Baud) {
+    char err[160];
+    if (!busRateRequest((uint32_t)newBaud, err, sizeof(err))) {
+      char resp[224];
+      snprintf(resp, sizeof(resp), "{\"ok\":true,\"busRate\":\"refused\",\"busRateError\":\"%s\"}", err);
+      server.send(200, "application/json", resp);
+    } else server.send(200, "application/json", "{\"ok\":true,\"busRate\":\"switching\"}");
+  } else server.send(200, "application/json", "{\"ok\":true}");
   delay(100);
   // Only disconnect/reconnect if WiFi or MQTT credentials were in the payload
   bool hasWifi = doc["ssid"].is<const char*>() || doc["pass"].is<const char*>();
@@ -3409,6 +3472,9 @@ void webInit() {
   server.on("/api/flap/soak/rollback", HTTP_POST,   BUSGATED(handleApiSoakRollback));
   server.on("/api/flap/soak/rollback", HTTP_OPTIONS, handleOptions);
   server.on("/api/bus",              HTTP_GET,     handleApiBus);
+  server.on("/api/bus/rate",         HTTP_GET,     handleApiBusRate);
+  server.on("/api/bus/rate",         HTTP_POST,    handleApiBusRate);
+  server.on("/api/bus/rate",         HTTP_OPTIONS, handleOptions);
   server.on("/api/bus/hold",         HTTP_POST,    handleApiBusHold);
   server.on("/api/bus/hold",         HTTP_OPTIONS, handleOptions);
   server.on("/api/bus/release",      HTTP_POST,    handleApiBusRelease);

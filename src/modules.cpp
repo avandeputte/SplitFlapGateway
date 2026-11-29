@@ -906,8 +906,10 @@ static void soakBroadcastWindow(char cmd, int k, int lo, int hi) {
      ids the nominal window is 46 s and the last reply lands past 50 s.
      So: allow for the drift, and finish early the moment every id has answered, which is the
      common case and keeps a healthy batch short. */
-  const unsigned long slot = (cmd == 'A') ? 700UL : 100UL;            // the module's reply slots
-  const unsigned long replyMs = (cmd == 'A') ? 700UL : 40UL;          // the frame itself on the wire
+  // Both shrink with the bus rate (v37): the slots by the module's own formula, the frame by
+  // arithmetic. At 9600 these are the 700/100 ms slots and the 700/40 ms frames they always were.
+  const unsigned long slot = busSlotMs(cmd);                          // the module's reply slots
+  const unsigned long replyMs = busWireMs(cmd == 'A' ? 670 : 38);     // the frame itself on the wire
   const int span = hi - lo + 1;
   const unsigned long waitMs = 30 + (unsigned long)(span * slot * 6 / 5)   // +20% for the drift
                                + replyMs + (cmd == 'A' ? 1500 : 600);
@@ -1874,6 +1876,7 @@ void sfParseResponse(const uint8_t* data, size_t len) {
       sfParseRejects++;
       return;
     }
+    gBusRate.advHeardMs = millis() | 1;    // a module that is not on the wall yet (busrate.h)
     xSemaphoreTake(sfMutex, portMAX_DELAY);
     SFModule* m = sfFindBySN(sn);
     if (!m) {
@@ -2190,13 +2193,20 @@ void sfParseResponse(const uint8_t* data, size_t len) {
              id, f[3] ? f[3] : "", f[4] ? f[4] : "", f[7] ? f[7] : "");
     mqttPublishSFEvent("dump", dpl);
   }
+  // Bus rate (firmware v37+): m<id>B:<rate> -- the rate the module listens at from now on.
+  else if (cmd == 'B' && *p == ':') {
+    busRateNoteReply((int)id, (uint32_t)strtoul(p + 1, NULL, 10));
+  }
   // Diagnostics snapshot (firmware v26+): m<id>Q:<resetCause>:<bootCount>:<vcc_mV>:<eepromOk>:<curIndex>
   else if (cmd == 'Q' && *p == ':') {
-    char qb[48];
+    char qb[64];
     strlcpy(qb, p + 1, sizeof(qb));
     for (int k = (int)strlen(qb)-1; k >= 0 && (qb[k]=='\n'||qb[k]=='\r'||qb[k]==' '); k--) qb[k] = 0;
-    char* qf[9] = {0}; qf[0] = qb; int qi = 1;
-    for (char* cp = qb; *cp && qi < 9; cp++) { if (*cp == ':') { *cp = 0; qf[qi++] = cp + 1; } }
+    // 0 rc, 1 boot, 2 vcc, 3 eeprom, 4 curIndex, then v33: 5 rxOverflows, 6 bcastSent,
+    // 7 bcastLate, 8 crcErrors, v35: 9 bootloader version, v37: 10 busRate.
+    char* qf[11] = {0}; qf[0] = qb; int qi = 1;
+    for (char* cp = qb; *cp && qi < 11; cp++) { if (*cp == ':') { *cp = 0; qf[qi++] = cp + 1; } }
+    if (qf[10] && qf[10][0]) busRateNoteReply((int)id, (uint32_t)strtoul(qf[10], NULL, 10));
     int rc   = (qf[0] && qf[0][0]) ? atoi(qf[0]) : 0;
     int boot = (qf[1] && qf[1][0]) ? atoi(qf[1]) : 0;
     int vcc  = (qf[2] && qf[2][0]) ? atoi(qf[2]) : 0;

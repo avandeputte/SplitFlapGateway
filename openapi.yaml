@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Split-Flap Gateway API
-  version: "3.5.0"
+  version: "3.6.0"
   description: |
     REST API for the ESP32-S3 Split-Flap Gateway firmware. The version above is the
     API version `GET /api/capabilities` reports as `api`; the firmware has its own.
@@ -99,7 +99,14 @@ paths:
                 value: { data: "m4vDSassa", raw: true }
       responses:
         "200":
-          $ref: "#/components/responses/Ok"
+          description: >
+            Sent. `rate` (v4.7) is the bus rate the frame went out at -- the rate the
+            gateway's UART was at. This endpoint never changes it: a raw `m*B<rate>` leaves
+            the gateway where it is, and the modules return by themselves when their
+            ten-second trial runs out. Use `POST /api/bus/rate` to change the rate.
+          content:
+            application/json:
+              example: { ok: true, bytes: 3, raw: false, rate: 9600 }
         "400":
           $ref: "#/components/responses/BadRequest"
 
@@ -1660,6 +1667,82 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/BusHolds" }
 
+  /api/bus/rate:
+    get:
+      tags: [Status]
+      summary: The bus rate -- configured, actual, who blocks it, and the last switch (v4.7)
+      description: |
+        From module firmware v37 a wall of v5 boards can run the bus faster than 9600 baud:
+        19200, 38400, 57600 or 115200. The rate belongs to the whole bus, so it is not a
+        UART setting but a procedure (see POST).
+
+        `configured` is the rate the wall should run at; `uart` is the rate the gateway's
+        UART is at now. They differ while a job runs, and when the wall is `parked`: held at
+        9600 because a module the gateway knows cannot be judged yet (unprovisioned, or its
+        version or board not read). A parked wall returns to its rate by itself once every
+        module is eligible.
+
+        `eligible` is whether the wall may leave 9600: every module the gateway knows must
+        be a v5 board running firmware v37 or later. `blocker` names the one that is not.
+      responses:
+        "200":
+          description: Bus rate status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BusRate" }
+    post:
+      tags: [Status]
+      summary: Switch the wall to another bus rate, or recover it (v4.7)
+      description: |
+        `{"rate":115200}` switches the wall. The gateway waits for the reels to stop, sends
+        `m*B<rate>` at the old rate, follows with its own UART, confirms the modules with a
+        broadcast nobody answers, and asks each one `m<id>B`. A module that missed the switch
+        is fetched from the old rate (or from 9600) once its ten-second trial has ended, up
+        to three times. The call returns at once; poll GET for `busy` and `last`.
+
+        Refused with 409 -- and nothing sent -- if a module cannot follow (the error names
+        it), or while a test, an update or a restore owns the bus. Switching to 9600 is
+        always allowed.
+
+        `{"action":"recover"}` brings every module to 9600 (four seconds of traffic at 9600:
+        a module at any other rate hears only framing errors and drops back by itself), then
+        switches back to the configured rate. For a wall in an unknown state.
+
+        `{"action":"check"}` runs the start-up check now: do the modules answer at the
+        configured rate? If not, recovery and the switch follow, once.
+
+        `{"action":"listen"}` listens at 9600 for about 16 s for an unprovisioned module's
+        advertisement, which a gateway at a faster rate otherwise never hears. Nothing is
+        sent, so nothing on the wall changes; any frame that has to go out ends the listen.
+        The gateway also does this by itself every ten minutes on an idle fast wall.
+
+        `{"uart":9600}` is a test aid: it moves the gateway's UART and tells no module, to
+        rehearse a gateway that has lost its setting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rate:   { type: integer, enum: [9600, 19200, 38400, 57600, 115200] }
+                action: { type: string, enum: [recover, check, listen] }
+                uart:   { type: integer, enum: [9600, 19200, 38400, 57600, 115200], description: "Test aid" }
+            examples:
+              switch:  { value: { rate: 115200 } }
+              recover: { value: { action: recover } }
+      responses:
+        "200":
+          description: Accepted; the status as it stands
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BusRate" }
+        "409":
+          description: Refused -- a module cannot follow, or the bus is busy
+          content:
+            application/json:
+              example: { error: "the wall stays at 9600: module 3 runs firmware v36; a faster bus needs v37" }
+
   /api/bus/hold:
     post:
       tags: [Status]
@@ -2565,7 +2648,13 @@ paths:
     post:
       tags: [Config]
       summary: Save RS-485 bus settings
-      description: Updates the serial bus parameters. Takes effect on the next bus reinitialisation.
+      description: |
+        Updates the serial bus parameters.
+
+        **`baud` is the wall's bus rate (v4.7).** It is one of 9600, 19200, 38400, 57600 and
+        115200, and a change is not simply stored: it starts the switch procedure of
+        `POST /api/bus/rate`, and is refused with 409 if a module cannot follow. `busRate`
+        is accepted as another name for it.
       requestBody:
         required: true
         content:
@@ -2875,6 +2964,7 @@ components:
         lastSeen:    { type: integer, description: "millis() of last activity (0 if not seen since boot; restored entries start at 0)", example: 45000 }
         lastSeenEpoch: { type: integer, description: "RTC wall-clock epoch (seconds) of last activity; survives reboot. 0 if the RTC clock has never been set.", example: 1781210380 }
         acked:       { type: boolean, description: "true once the module acknowledged provisioning (an acked module is, by definition, not legacy)", example: true }
+        busRate:     { type: integer, description: "v4.7: the bus rate this module last said it listens at, from a `B` reply or the tail of a `Q` (module firmware v37+). 0 = not known", example: 115200 }
         dupSuspect:  { type: boolean, description: "true if a possible DUPLICATE ID was detected on the bus for this module -- repeated corrupt version/all replies (intact framing, garbled serial), the signature of two modules sharing one ID. Clears on the next clean version read.", example: false }
 
     SyncReply:
@@ -2917,7 +3007,10 @@ components:
           example: "SW"
         rx:        { type: integer, description: "Frames received since boot", example: 124 }
         tx:        { type: integer, description: "Frames transmitted since boot", example: 37 }
-        baud:      { type: integer, example: 9600 }
+        baud:      { type: integer, example: 9600, description: "The configured bus rate (same as busRate)" }
+        busRate:   { type: integer, example: 115200, description: "v4.7: the rate the wall should run at" }
+        uartRate:  { type: integer, example: 115200, description: "v4.7: the rate the gateway's UART is at now" }
+        rateParked: { type: boolean, description: "v4.7: the wall is held at 9600 although busRate is faster (see /api/bus/rate)" }
         wifi:      { type: boolean, example: true }
         ip:        { type: string,  example: "192.168.1.105" }
         apip:      { type: string,  example: "192.168.4.1" }
@@ -2971,6 +3064,42 @@ components:
             ota:   { type: integer, example: 2400 }
             rtc:   { type: integer, example: 900 }
 
+    BusRate:
+      type: object
+      description: (v4.7) The bus rate and the state of the machinery that keeps a wall on it.
+      properties:
+        ok:         { type: boolean }
+        configured: { type: integer, description: "The rate the wall should run at (persisted)", example: 115200 }
+        uart:       { type: integer, description: "The rate the gateway's UART is at now", example: 115200 }
+        rates:      { type: array, items: { type: integer }, example: [9600, 19200, 38400, 57600, 115200] }
+        eligible:   { type: boolean, description: "Every known module is a v5 board on firmware v37 or later" }
+        blocker:
+          type: object
+          description: The module that keeps the wall at 9600, when `eligible` is false
+          properties:
+            why:   { type: string, enum: ["", no-modules, unprovisioned, unread, no-board, firmware, board], description: "unprovisioned, unread (version not read) and no-board may yet become eligible and only PARK a fast wall; firmware and board never will, and put the setting back to 9600" }
+            id:    { type: integer, description: "-1 for an unprovisioned module" }
+            sn:    { type: string }
+            fw:    { type: integer }
+            board: { type: integer }
+            text:  { type: string, description: "The same, in English" }
+        state:     { type: string, enum: [idle, waiting, switching, confirming, retrying, recovering, checking, listening] }
+        busy:      { type: boolean }
+        parked:    { type: boolean, description: "Held at 9600 although `configured` is faster" }
+        parkedWhy: { type: string }
+        last:
+          type: object
+          description: The outcome of the last switch, recovery or check since the gateway started
+          properties:
+            outcome:   { type: string, enum: [none, ok, partial, refused, recovered, checked], description: "partial: some modules did not follow -- `missing` lists them, the rest are at `to`" }
+            from:      { type: integer }
+            to:        { type: integer }
+            asked:     { type: integer }
+            confirmed: { type: integer }
+            missing:   { type: array, items: { type: integer } }
+            message:   { type: string }
+            ago:       { type: integer, description: "Seconds since it ended" }
+            t:         { type: integer, description: "UTC epoch when it ended, 0 if the clock was not set" }
     HomeCheck:
       type: object
       description: >
@@ -3027,7 +3156,8 @@ components:
         mqPfx:        { type: string,  example: "splitflap" }
         mqPassSet:    { type: boolean, description: "v4.5: whether a broker password is stored. The password itself is never returned" }
         wifiPassSet:  { type: boolean, description: "v4.5: whether a WiFi password is stored" }
-        baud:         { type: integer, example: 9600 }
+        baud:         { type: integer, example: 9600, description: "The wall's bus rate: 9600, 19200, 38400, 57600 or 115200 (v4.7)" }
+        busRate:      { type: integer, example: 9600, description: "v4.7: the same value under its proper name" }
         dataBits:     { type: integer, example: 8 }
         parity:       { type: integer, description: "0=None 1=Even 2=Odd", example: 0 }
         stopBits:     { type: integer, example: 1 }

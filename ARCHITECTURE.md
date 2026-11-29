@@ -796,3 +796,69 @@ nodes that are exactly one key — "Broker connect failed ×10" and "Last drop: 
 loader now fires `sf-lang` when the dictionary is in, and the panes built from `t()` render
 again. Reasons the gateway used to send as English text (the channel, why it restarted, why a
 session was closed) are now built in the page from the row's code.
+
+## The bus rate is a procedure, not a setting (v4.7)
+
+Module firmware v37 lets a v5 board run the bus at up to 115200 baud. `cfg.rs485Baud` used
+to be a number handed to `Serial.begin()`; it is now the rate the *wall* runs at, and
+changing it means taking every module along (busrate.cpp, which follows the module
+firmware's `tools/busrate.py` step for step).
+
+What the modules guarantee, and everything below leans on:
+
+- a new rate is on trial for 10 s, confirmed and saved by the first frame *for that module*
+  at the new rate, otherwise undone;
+- a module away from 9600 that hears 2 s of nothing but another rate drops to 9600;
+- the bootloader only ever talks at 9600.
+
+**The switch** (`brSwitch`): wait for the reels (`lastMotionMs`, stamped in `rs485Send`),
+`m*B<rate>` checksummed at the old rate, `busUartSet()`, `m*v999` — a broadcast whose range
+excludes every id, so nobody answers and everybody is confirmed — then `m<id>B` to each
+module. One that did not answer is visited 10.5 s later where it must be by then (the old
+rate, or 9600), told the rate, and asked again at the new one. That second ask is also the
+clean line that keeps the modules already switched from counting toward their own two
+seconds. **Recovery** (`brRecover`) is four seconds of `m*v999` at 9600, unlogged: every
+module hears either a frame or framing errors, and ends at 9600 either way.
+
+**Who may follow** (`brBlocker`): every module in the registry must be a v5 board on v37 or
+later. The supervisor (`busRateTick`, on `taskNetwork`) re-asks every two seconds and
+distinguishes two kinds of blocker:
+
+- one that never will follow (a v4 board, older firmware) → recovery, and the setting goes
+  back to 9600;
+- one that cannot be judged yet (unprovisioned, version or board unread) → the wall is
+  *parked* at 9600 with the setting kept, and switched back when the blocker is gone.
+
+Parking is also how a blank module joins a fast wall. It advertises at 9600, which a gateway
+at 115200 never hears, so on an idle fast wall the gateway listens at 9600 for 16 s every
+ten minutes (`brListen`). Listening changes nothing on the bus; `busRateBeforeTx()` — called
+inside `rs485Send` with the transmit lock held — puts the UART back before any frame can go
+out at the listening rate.
+
+**The start-up check** (`brCheck`) asks the modules that confirmed the rate at the last
+switch (`cfg.busOkMap`, a bit per id in NVS). Only those: a module that was missing then, or
+has died since, must not send the wall through a recovery at every boot. A power-on gets a
+minute before silence is believed, because a wall that has just been switched on is homing.
+
+**The module firmware update** enters at the wall's rate, talks to the bootloaders at 9600,
+looks for each restarted module at the wall's rate first (it comes back at its saved rate)
+and then at 9600 (an image older than v37 knows no other), and always ends with recovery
+and the switch back: by then the modules that stayed in their firmware have heard a minute
+of 9600 and dropped to it, so the wall is at two rates.
+
+Two things the first runs on a real wall taught:
+
+- **Drain the receiver at the moment of the rate change, not later.** The first version set
+  a flag and let the bus task empty the UART buffer on its next pass. That pass came a few
+  milliseconds after the next frame had gone out, and threw away the head of its reply: the
+  first module asked after every rate change "did not answer", and one reply arrived without
+  its checksum prefix and was parsed as a plain frame. `busUartSet()` now drains under the
+  transmit lock; the bus task only forgets its half-collected line, and checks for that
+  request before each byte it reads.
+- **Leave 20 ms before each frame of the procedure**, as the reference does. A module that
+  has just changed rate, or just written the new rate to EEPROM, needs it.
+
+Timing that used to assume 9600 now asks: `busSlotMs()` is the module's own broadcast-slot
+formula (`v` 40 + 60 × 9600/rate, `A` 130 + 570 × 9600/rate), `busWireMs()` the time a frame
+is on the wire. The direct-reply timeouts are upper bounds chosen for 9600 and were left
+alone: at a faster rate they are merely generous.

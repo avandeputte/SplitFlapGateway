@@ -47,7 +47,13 @@ void taskRS485(void* pv) {
 
   while (true) {
     perfLoopTick(PERF_T_RS485);
+    // The UART just changed rate (busrate.h): whatever is half-collected was sampled at the
+    // old one and is noise now. (The driver's buffer was emptied at the change itself.)
+    if (gRxFlushReq) { gRxFlushReq = false; lineLen = 0; }
     while (rs485.available()) {
+      // Checked per byte as well: the request is raised BEFORE the next frame goes out, so
+      // acting on it here, ahead of the byte about to be read, can never cost a reply.
+      if (gRxFlushReq) { gRxFlushReq = false; lineLen = 0; }
       int b = rs485.read();
       if (b < 0) break;
       uint8_t c = (uint8_t)b;
@@ -698,6 +704,9 @@ void taskNetwork(void* pv) {
       lastSched = millis();
       quietScheduleTick();
     }
+    // The bus rate: is every module still able to follow, and should a parked wall go back?
+    static unsigned long lastRateMs = 0;
+    if (millis() - lastRateMs > 2000UL) { lastRateMs = millis(); busRateTick(); }
     // Drop any firmware hold whose job has stopped, once a second (see bus.h). Cheap, and it
     // is what keeps a cancelled or crashed job from leaving the wall paused.
     static unsigned long lastSweepMs = 0;

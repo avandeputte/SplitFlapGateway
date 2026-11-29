@@ -1,5 +1,99 @@
 # Split-Flap Gateway — Release Notes
 
+## v4.7.0 — 2026-11-28
+
+**A faster bus. With module firmware v37, a wall of v5 boards can run RS-485 at up to 115200
+baud, and the gateway takes every module there together — or tells you which one cannot go.**
+
+Needs module firmware **v37** on every module, and v5 boards. A wall left at 9600 behaves
+exactly as before.
+
+### Added
+
+- **Bus Speed**, under **Settings**, and `GET`/`POST /api/bus/rate`: 9600, 19200, 38400, 57600
+  or 115200. The rate belongs to the whole bus, so choosing one runs a procedure rather than
+  setting a UART:
+  - the gateway waits for the reels to stop, tells every module the new rate, follows, and
+    asks each module to confirm;
+  - a module that missed it is fetched about ten seconds later, when its trial at the new
+    rate has run out, and brought over; the modules already switched are not disturbed;
+  - any module still missing after three tries is named, and the rest stay at the new rate.
+- **It refuses unless every module can follow**, and names the one that cannot: a v4 board,
+  firmware older than v37, or a module that has not yet said what it is. Nothing is sent.
+- **Recover**: four seconds of traffic at 9600 make every module at another rate drop back
+  to 9600 by itself, whatever state the wall was in; the gateway then switches again.
+- **A start-up check.** The gateway opens the bus at the stored rate and asks the modules
+  that confirmed it last time. If they are silent it recovers and switches once, and reports
+  whoever is still missing. A wall that was just powered up gets a minute to finish homing
+  before its silence is believed.
+- **The supervisor.** If a module that can never follow appears on a fast wall, the wall and
+  the setting go back to 9600. If one appears that cannot be judged yet — unprovisioned, or
+  its version unread — the wall is held at 9600 with the setting kept, and returns by itself.
+- **New modules on a fast wall.** A blank module advertises at 9600, which a gateway at
+  115200 never hears. On an idle fast wall the gateway listens at 9600 for 16 seconds every
+  ten minutes (**Look for new modules** does it at once). Listening sends nothing, and any
+  frame that has to go out ends it first.
+- **Module firmware updates on a fast wall.** The update command goes out at the wall's rate
+  and the pages at 9600, which is the only rate a bootloader talks. Afterwards the wall is
+  recovered and switched back; if the new firmware is older than v37 the setting returns to
+  9600 instead.
+- Per module, `busRate` in `GET /api/flap/modules`, from its `B` reply or the new last field
+  of `Q`. In `GET /api/status`: `busRate`, `uartRate` and `rateParked`.
+- `POST /api/rs485/send` reports the `rate` the frame went out at. It never changes the rate.
+
+### Changed
+
+- **`baud` in the configuration is the wall's bus rate.** `POST /api/config/rs485` and
+  `/api/config/settings` no longer just store it: a change starts the switch, and is refused
+  with the reason if a module cannot follow. A stored rate that is not one of the five is
+  read as 9600.
+- Broadcast windows in the bus soak test use the module's slot widths for the rate in use.
+- Provisioning is refused for a few seconds while the bus is being brought to 9600.
+- API version **3.6.0**.
+
+### Fixed during bring-up
+
+- **The first module asked after every rate change "did not answer".** The receive buffer
+  was emptied a few milliseconds after the change, by another task, and took the head of the
+  next reply with it. It is now emptied at the change itself.
+
+### Tested
+
+On a 15-module wall of v5 boards running module firmware v37 as released (see below):
+
+| Case | Result |
+|---|---|
+| v37 modules, bus left at 9600 | replies parse as before; `Q` ends in `:9600`; `m<id>B` answers `B:9600` |
+| 115200 asked for with v36 modules on the wall | refused: "module 0 runs firmware v36; a faster bus needs v37" |
+| Switch 9600 → 115200 | 15 of 15 confirmed 0.4 s after the switch frame |
+| `m*A0-15` on 15 modules | 2.5 s from first reply to last at 115200, 9.9 s at 9600 |
+| Trial expiry: `m0B57600` through the raw endpoint, then nothing | the module answers at 9600 again after 10 s |
+| One module away at another rate when the wall switches | fetched after its trial ended, confirmed; 15 of 15 in 11 s |
+| Gateway UART forced to 9600 with the wall at 115200, then the start-up check | found the wall silent, recovered it, 15 of 15 back at 115200 in 7.4 s |
+| Restart of the gateway with the wall at 115200 | start-up check: all 15 answer |
+| Module firmware update of all 15 at 115200 | command at 115200, pages at 9600; every module restarted at 115200; wall confirmed; 63 s |
+| A fake unprovisioned module injected on the fast wall | wall held at 9600; returned to 115200 by itself, 15 of 15, once the entry aged out |
+| Listening at 9600, then a frame sent | the frame went out at 115200 and the listen ended |
+| Quiet Time home check at 115200 | 15 of 15 blank |
+| Switch back to 9600 | 15 of 15 confirmed |
+
+No checksum failures and no discarded frames were counted during these runs.
+
+Not exercised: a module physically disconnected during a switch (one was sent to another rate
+instead); a real blank module joining a fast wall (a fake advertisement was used, so the
+listen has not heard a real one); a power-cycled module (the restart after an update stood in
+for it); v4 boards; an update to firmware older than v37 from a fast wall; walls larger than
+15 modules; and long cable runs. The gateway board's RS-485 transceiver could not be
+identified from Waveshare's published documents; 115200 is below the limit of the slowest
+common parts and ran clean on this wall, which is the only evidence offered.
+
+**The module firmware used.** These runs were also the first time v37 switched rates on a
+real bus, and its first build went silent after its first rate change: it switched its
+transmitter off and on to change the rate, and on that microcontroller switching the
+transmitter off turns the TX pin back into an input. The module kept hearing and obeying — it
+entered its bootloader when told to — but could no longer answer. The released v37 keeps the
+transmitter on, and its v5 image is byte for byte the one these tests ran on.
+
 ## v4.6.0 — 2026-11-23
 
 **Two reports, two answers. Quiet Time now checks that the wall really went blank, and homes

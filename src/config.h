@@ -43,6 +43,10 @@ struct GwConfig {
   uint8_t       stepMs;            // default per-module cascade pacing, reported to clients (common.h)
   // ---- v4.2 ----
   char          mdnsName[MDNS_NAME_MAX + 1];  // http://<mdnsName>.local, and the espota hostname
+  // ---- v4.7 ----
+  // rs485Baud IS the bus rate the wall should run at (busrate.h). busOkMap: a bit per module id
+  // that confirmed that rate at the last switch -- the modules the start-up check counts on.
+  uint8_t       busOkMap[32];
 };
 
 // ---- owned globals (defined in globals.cpp) ----

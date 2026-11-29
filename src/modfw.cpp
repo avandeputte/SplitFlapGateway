@@ -4,6 +4,7 @@
 
 ModFwState gModFw;
 static TaskHandle_t hTaskModFw = NULL;
+static uint32_t     mfWall     = 9600;   // the rate the wall was at when the run began
 static uint8_t*  gImage    = NULL;      // the 15,360-byte image, in PSRAM
 static uint16_t  gImageCrc = 0;
 
@@ -102,7 +103,13 @@ static bool bootStatus(uint8_t id, int tries = 3) {
 bool modfwProbe(int id, uint8_t* version, uint8_t* reason, uint8_t* flags,
                 uint16_t* imageCrc, int* pagesHeld, uint8_t* board) {
   if (id < 0 || id > 254) return false;
-  if (!bootStatus((uint8_t)id, 2)) return false;
+  // A bootloader only ever talks at 9600. Half a second there is far short of the two the
+  // modules on a faster wall would need to hear before giving their rate up.
+  const uint32_t was = busUartRate();
+  if (was != 9600) busUartSet(9600);
+  const bool got = bootStatus((uint8_t)id, 2);
+  if (was != 9600) busUartSet(was);
+  if (!got) return false;
   if (version)  *version  = gBootSt.version;
   if (reason)   *reason   = gBootSt.reason;
   if (flags)    *flags    = gBootSt.flags;
@@ -266,6 +273,15 @@ static bool modfwWait(unsigned long ms) {        // cancel-aware, like the soak'
 
 static void finish(uint8_t phase, const char* why) {
   if (why && why[0]) strlcpy(gModFw.err, why, sizeof(gModFw.err));
+  // A wall that was running fast is now at two rates (modfw.h). One rate again before anyone
+  // else may use the bus -- however the run ended.
+  if (mfWall != 9600) {
+    gModFw.phase = MODFW_RESTORING;
+    traceNote("# back to the wall's bus rate");
+    busHold("modupdate", BUS_EXCLUSIVE, 180000UL);
+    busRateRestoreAfter("modupdate");
+    mfWall = 9600;
+  }
   gModFw.elapsedMs = millis() - gModFw.startedMs;
   gModFw.phase = phase;
   busRelease("modupdate");
@@ -285,13 +301,15 @@ static void taskModFw(void* pv) {
   // 1. into the bootloader. The enter command must be checksummed: a plain one is ignored, so
   //    noise on the wire can never put a wall into update mode.
   gModFw.phase = MODFW_ENTERING;
-  traceNote("# entering update mode");
+  mfWall = busUartRate();
+  traceNote("# entering update mode (bus at %lu)", (unsigned long)mfWall);
   for (int i = 0; i < gModFw.targets; i++) {
     char cmd[12];
     snprintf(cmd, sizeof(cmd), "m%dU", (int)gModFw.list[i].id);
-    rs485SendChecked(cmd);
+    rs485SendChecked(cmd);               // at the wall's rate: this one is for the firmware
     if (!modfwWait(MODFW_ENTER_WAIT_MS)) finish(MODFW_CANCELLED, "cancelled");
   }
+  if (mfWall != 9600) busUartSet(9600);  // and from here on, the bootloader's
 
   // 2. confirm each one is waiting in its bootloader.
   gModFw.phase = MODFW_CONFIRMING;
@@ -407,7 +425,17 @@ static void taskModFw(void* pv) {
     while (!answered && (long)(millis() - deadline) < 0 && !gModFw.cancel) {
       busHold("modupdate", BUS_EXCLUSIVE, 180000UL);
       char fw[8] = "";
-      if (sfSendVersionAndWait(t.id, 900, fw, sizeof(fw), NULL, 0, NULL)) {
+      // On a fast wall the module restarts at the rate it had saved, unless the image it now
+      // runs is too old to know about rates, in which case it is at 9600. Ask at both. The
+      // bootloader check below needs the UART at 9600, which is where a miss leaves it.
+      bool heard = false;
+      if (mfWall != 9600) {
+        busUartSet(mfWall);
+        heard = sfSendVersionAndWait(t.id, 600, fw, sizeof(fw), NULL, 0, NULL);
+        if (!heard) busUartSet(9600);
+      }
+      if (!heard) heard = sfSendVersionAndWait(t.id, 900, fw, sizeof(fw), NULL, 0, NULL);
+      if (heard) {
         const char* v = (fw[0] == 'v' || fw[0] == 'V') ? fw + 1 : fw;
         t.fwAfter = (uint8_t)atoi(v);
         answered = true;
@@ -430,16 +458,19 @@ bool modfwRunning() {
   return hTaskModFw ||
          gModFw.phase == MODFW_ENTERING || gModFw.phase == MODFW_CONFIRMING ||
          gModFw.phase == MODFW_SENDING  || gModFw.phase == MODFW_VERIFYING ||
-         gModFw.phase == MODFW_GOING    || gModFw.phase == MODFW_CHECKING;
+         gModFw.phase == MODFW_GOING    || gModFw.phase == MODFW_CHECKING ||
+         gModFw.phase == MODFW_RESTORING;
 }
 
 bool modfwStart(const int* ids, int n, char* err, size_t errLen) {
   if (gModFw.phase == MODFW_ENTERING || gModFw.phase == MODFW_CONFIRMING ||
       gModFw.phase == MODFW_SENDING  || gModFw.phase == MODFW_VERIFYING ||
-      gModFw.phase == MODFW_GOING    || gModFw.phase == MODFW_CHECKING || hTaskModFw) {
+      gModFw.phase == MODFW_GOING    || gModFw.phase == MODFW_CHECKING ||
+      gModFw.phase == MODFW_RESTORING || hTaskModFw) {
     strlcpy(err, "an update is already running", errLen); return false;
   }
-  if (restoreBusy() || gSoak.active || gProbe.active || gDiag.jobActive || gCalib.jobActive) {
+  if (restoreBusy() || gSoak.active || gProbe.active || gDiag.jobActive || gCalib.jobActive ||
+      busRateBusy()) {
     strlcpy(err, "the bus is busy with something else", errLen); return false;
   }
   modfwInit();
@@ -524,6 +555,7 @@ static const char* phaseName() {
     case MODFW_VERIFYING:  return "verifying";
     case MODFW_GOING:      return "going";
     case MODFW_CHECKING:   return "checking";
+    case MODFW_RESTORING:  return "restoring";
     case MODFW_DONE:       return "done";
     case MODFW_FAILED:     return "failed";
     case MODFW_CANCELLED:  return "cancelled";
